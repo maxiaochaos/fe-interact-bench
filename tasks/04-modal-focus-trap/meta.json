@@ -1,0 +1,16 @@
+{
+  "id": "04-modal-focus-trap",
+  "title": "Nested Modals with Focus Trap & Layered Escape",
+  "description": "Primary modal opening a secondary confirmation dialog with strict Tab focus trapping, single-layer Escape dismissal, and focus restoration.",
+  "timeoutMs": 30000,
+  "strictRuntimeErrors": false,
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900 },
+    { "name": "mobile", "width": 375, "height": 812 }
+  ],
+  "weights": {
+    "l2": 0.55,
+    "l3": 0.25,
+    "l4": 0.2
+  }
+}

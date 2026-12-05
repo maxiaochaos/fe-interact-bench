@@ -1,0 +1,16 @@
+{
+  "id": "02-virtual-table-filter",
+  "title": "Virtualized 10k Row Filter & Selection Table",
+  "description": "10,000-row virtualized data table with multi-filter, sorting, and scoped Select-All state synchronization.",
+  "timeoutMs": 30000,
+  "strictRuntimeErrors": false,
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900 },
+    { "name": "mobile", "width": 375, "height": 812 }
+  ],
+  "weights": {
+    "l2": 0.55,
+    "l3": 0.25,
+    "l4": 0.2
+  }
+}

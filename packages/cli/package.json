@@ -1,0 +1,26 @@
+{
+  "name": "@fe-interact-bench/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "fe-interact-bench": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bench": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@fe-interact-bench/evaluator": "workspace:*",
+    "@fe-interact-bench/reporter": "workspace:*",
+    "commander": "^13.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

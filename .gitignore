@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.bench-tmp/
+results/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.DS_Store

@@ -1,0 +1,16 @@
+{
+  "id": "03-optimistic-rollback",
+  "title": "Optimistic Updates with Precise Rollback",
+  "description": "Like, rename, and delete items optimistically with exact rollback on HTTP 500 failure and safe rapid-click handling.",
+  "timeoutMs": 30000,
+  "strictRuntimeErrors": false,
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900 },
+    { "name": "mobile", "width": 375, "height": 812 }
+  ],
+  "weights": {
+    "l2": 0.55,
+    "l3": 0.25,
+    "l4": 0.2
+  }
+}

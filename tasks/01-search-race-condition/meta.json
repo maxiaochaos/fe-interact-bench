@@ -1,0 +1,16 @@
+{
+  "id": "01-search-race-condition",
+  "title": "Async Search Race Condition List",
+  "description": "Live search list that must prevent out-of-order async responses from overwriting newer search results.",
+  "timeoutMs": 30000,
+  "strictRuntimeErrors": false,
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900 },
+    { "name": "mobile", "width": 375, "height": 812 }
+  ],
+  "weights": {
+    "l2": 0.55,
+    "l3": 0.25,
+    "l4": 0.2
+  }
+}

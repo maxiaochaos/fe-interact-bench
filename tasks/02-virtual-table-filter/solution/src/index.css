@@ -1,0 +1,170 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #f8fafc;
+  color: #0f172a;
+  line-height: 1.45;
+}
+
+.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2.5rem;
+}
+
+.header h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.65rem;
+}
+
+.subtitle {
+  margin: 0 0 1.25rem;
+  color: #475569;
+  font-size: 0.92rem;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  align-items: end;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.field label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.92rem;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.sort-btn {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  background: #1e293b;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.sort-btn:hover {
+  background: #0f172a;
+}
+
+.summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  color: #334155;
+}
+
+.table-shell {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.table-head {
+  background: #f1f5f9;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.table-body {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.table-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.85fr) 54px;
+  align-items: center;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.header-row {
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: #1e293b;
+  min-height: 42px;
+}
+
+.body-row {
+  font-size: 0.86rem;
+}
+
+.body-row.is-selected {
+  background: #eff6ff;
+}
+
+.cell {
+  padding: 0 0.4rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-check {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.cell-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.status-active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-paused {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-archived {
+  background: #e2e8f0;
+  color: #334155;
+}

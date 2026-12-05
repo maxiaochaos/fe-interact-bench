@@ -1,0 +1,16 @@
+{
+  "id": "05-responsive-pricing-grid",
+  "title": "Responsive Pricing Grid with Extreme Text & Sticky Bar",
+  "description": "Responsive pricing cards containing extreme unbroken strings and a fixed bottom checkout bar that must never overflow at 375px or occlude the last card button.",
+  "timeoutMs": 30000,
+  "strictRuntimeErrors": false,
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900 },
+    { "name": "mobile", "width": 375, "height": 812 }
+  ],
+  "weights": {
+    "l2": 0.55,
+    "l3": 0.25,
+    "l4": 0.2
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "fe-interact-bench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic frontend engineering benchmark for real interactions, async race conditions, layout geometry, and accessibility",
+  "scripts": {
+    "build": "pnpm -r --filter './packages/*' build",
+    "bench": "pnpm --filter @fe-interact-bench/cli bench",
+    "typecheck": "pnpm -r --filter './packages/*' typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "devDependencies": {
+    "@fe-interact-bench/evaluator": "workspace:*",
+    "@playwright/test": "^1.50.1",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
