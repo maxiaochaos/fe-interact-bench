@@ -2,10 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Command } from 'commander';
-import type { EvaluationResult, ModelRunSummary } from '@fe-interact-bench/evaluator';
+import {
+  DEFAULT_WEIGHTS,
+  loadTaskMeta,
+  type EvaluationResult,
+  type ModelRunSummary,
+} from '@fe-interact-bench/evaluator';
 import { writeLeaderboardReport } from '@fe-interact-bench/reporter';
 import {
   generateSolutionWithOpenAI,
+  repairSolutionWithOpenAI,
   writeGeneratedFiles,
 } from './adapters/openai.js';
 import {
@@ -91,8 +97,9 @@ program
   .requiredOption('--task <id>', 'Task ID or numeric prefix (e.g. 01)')
   .requiredOption('--dir <path>', 'Path to local solution directory')
   .option('--model <label>', 'Optional label for this candidate run')
+  .option('--soft-tsc', 'Treat tsc errors as -15% penalty while keeping vite build as hard gate', false)
   .option('--out <dir>', 'Optional results output directory (writes result.json)')
-  .action(async (opts: { task: string; dir: string; model?: string; out?: string }) => {
+  .action(async (opts: { task: string; dir: string; model?: string; softTsc?: boolean; out?: string }) => {
     const repoRoot = getRepoRoot();
     const resolvedDir = resolveUserPath(opts.dir);
     const task = resolveTaskDir(opts.task, repoRoot);
@@ -107,6 +114,7 @@ program
       model: label,
       outputDir,
       repoRoot,
+      softTsc: Boolean(opts.softTsc),
     });
 
     printResultSummary(result);
@@ -123,6 +131,8 @@ program
   .option('--api-key <key>', 'API key (defaults to OPENAI_API_KEY / BENCH_API_KEY)')
   .option('--tasks <ids>', 'Comma-separated task IDs/prefixes (e.g. 01,02). Defaults to all')
   .option('--concurrency <n>', 'Max parallel task evaluations', '2')
+  .option('--repair-turns <n>', 'Max compiler-feedback repair turns if L1 fails', '0')
+  .option('--label <name>', 'Optional custom model label in results/leaderboard')
   .option('--out <dir>', 'Directory to save results', './results')
   .action(
     async (opts: {
@@ -131,6 +141,8 @@ program
       apiKey?: string;
       tasks?: string;
       concurrency: string;
+      repairTurns: string;
+      label?: string;
       out: string;
     }) => {
       const repoRoot = getRepoRoot();
@@ -147,12 +159,14 @@ program
       }
 
       const concurrency = Math.max(1, Number.parseInt(opts.concurrency, 10) || 2);
+      const repairTurns = Math.max(0, Number.parseInt(opts.repairTurns, 10) || 0);
+      const modelLabel = opts.label || opts.model;
       const outRoot = resolveUserPath(opts.out);
-      const modelOutDir = path.join(outRoot, sanitizeName(opts.model));
+      const modelOutDir = path.join(outRoot, sanitizeName(modelLabel));
       fs.mkdirSync(modelOutDir, { recursive: true });
 
       console.log(
-        `Running ${targetTasks.length} task(s) for model "${opts.model}" (concurrency=${concurrency})...`,
+        `Running ${targetTasks.length} task(s) for model "${modelLabel}" (apiModel=${opts.model}, concurrency=${concurrency}, repairTurns=${repairTurns})...`,
       );
 
       const taskResults = await runWithConcurrency(
@@ -173,21 +187,106 @@ program
             },
           });
 
-          writeGeneratedFiles(generatedDir, gen.files);
           fs.writeFileSync(
             path.join(taskOutDir, 'raw-response.txt'),
             gen.rawResponse,
             'utf8',
           );
 
-          console.log(`[${task.id}] Evaluating generated solution...`);
-          const evalResult = await evaluateCandidate({
+          if (Object.keys(gen.files).length === 0) {
+            const meta = loadTaskMeta(task.dir);
+            const failedResult: EvaluationResult = {
+              taskId: meta.id,
+              taskTitle: meta.title,
+              model: modelLabel,
+              candidateDir: generatedDir,
+              timestamp: new Date().toISOString(),
+              durationMs: gen.meta.latencyMs,
+              generationMeta: gen.meta,
+              l1Gate: 0,
+              l1: {
+                passed: false,
+                tscPassed: false,
+                buildPassed: false,
+                tscOutput: 'Model did not emit any parseable source files.',
+                buildOutput: 'Skipped.',
+                runtimeErrors: [],
+                runtimePenaltyMultiplier: 0,
+              },
+              l2: { score: 0, passedAssertions: 0, totalAssertions: 0, cases: [] },
+              l3: { score: 0, viewports: [] },
+              l4: {
+                score: 0,
+                criticalCount: 0,
+                seriousCount: 0,
+                moderateCount: 0,
+                minorCount: 0,
+                violations: [],
+              },
+              weights: meta.weights ?? DEFAULT_WEIGHTS,
+              rawScore: 0,
+              finalScore: 0,
+            };
+            fs.writeFileSync(
+              path.join(taskOutDir, 'result.json'),
+              JSON.stringify(failedResult, null, 2),
+              'utf8',
+            );
+            printResultSummary(failedResult);
+            return failedResult;
+          }
+
+          let currentFiles = gen.files;
+          let totalLatencyMs = gen.meta.latencyMs;
+          writeGeneratedFiles(generatedDir, currentFiles);
+
+          console.log(
+            `[${task.id}] Generated ${Object.keys(currentFiles).length} file(s) in ${(gen.meta.latencyMs / 1000).toFixed(1)}s. Evaluating...`,
+          );
+          let evalResult = await evaluateCandidate({
             taskQuery: task.id,
             candidateDir: generatedDir,
-            model: opts.model,
+            model: modelLabel,
             outputDir: taskOutDir,
             repoRoot,
+            generationMeta: { ...gen.meta, latencyMs: totalLatencyMs },
           });
+
+          for (let turn = 1; turn <= repairTurns && evalResult.l1Gate === 0; turn++) {
+            const compilerErrors = [evalResult.l1.tscOutput, evalResult.l1.buildOutput]
+              .filter(Boolean)
+              .join('\n\n');
+            console.log(
+              `[${task.id}] L1 failed; running compiler-feedback repair turn ${turn}/${repairTurns}...`,
+            );
+            const repaired = await repairSolutionWithOpenAI({
+              taskDir: task.dir,
+              previousFiles: currentFiles,
+              compilerErrors,
+              adapter: {
+                model: opts.model,
+                baseUrl: opts.baseUrl,
+                apiKey: opts.apiKey,
+              },
+            });
+            currentFiles = repaired.files;
+            totalLatencyMs += repaired.meta.latencyMs;
+            fs.writeFileSync(
+              path.join(taskOutDir, `raw-repair-${turn}.txt`),
+              repaired.rawResponse,
+              'utf8',
+            );
+            writeGeneratedFiles(generatedDir, currentFiles);
+            evalResult = await evaluateCandidate({
+              taskQuery: task.id,
+              candidateDir: generatedDir,
+              model: modelLabel,
+              outputDir: taskOutDir,
+              repoRoot,
+              generationMeta: { ...repaired.meta, latencyMs: totalLatencyMs },
+            });
+          }
+
           printResultSummary(evalResult);
           return evalResult;
         },
@@ -201,7 +300,7 @@ program
       );
 
       const summary: ModelRunSummary = {
-        model: opts.model,
+        model: modelLabel,
         timestamp: new Date().toISOString(),
         baseUrl: opts.baseUrl,
         averageScore,
@@ -212,7 +311,7 @@ program
       fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2), 'utf8');
 
       console.log(
-        `\nDone! Model "${opts.model}" average score: ${averageScore.toFixed(2)} / 100`,
+        `\nDone! Model "${modelLabel}" average score: ${averageScore.toFixed(2)} / 100`,
       );
       console.log(`Summary saved to: ${summaryPath}`);
     },

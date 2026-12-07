@@ -10,6 +10,7 @@ import {
   DEFAULT_VIEWPORTS,
   DEFAULT_WEIGHTS,
   type EvaluationResult,
+  type GenerationMeta,
   type RuntimeErrorEntry,
   type TaskMeta,
 } from './types.js';
@@ -20,6 +21,38 @@ export interface EvaluateOptions {
   candidateDir: string;
   model?: string;
   outputDir?: string;
+  generationMeta?: GenerationMeta;
+  softTsc?: boolean;
+}
+
+function deduplicateRuntimeErrors(
+  events: RuntimeErrorEntry[],
+): RuntimeErrorEntry[] {
+  const seen = new Set<string>();
+  const kept: RuntimeErrorEntry[] = [];
+  for (const e of events) {
+    const msg = typeof e.message === 'string' ? e.message.trim() : '';
+    if (!msg) continue;
+    if (
+      e.phase === 'l2' &&
+      e.source === 'console.error' &&
+      /^Failed to load resource: the server responded with a status of (4\d\d|5\d\d)\b/.test(
+        msg,
+      )
+    ) {
+      continue;
+    }
+    const key = `${e.source}|${e.phase}|${msg}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push({ ...e, message: msg });
+  }
+  return kept;
+}
+
+function clampScore(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(100, Math.max(0, value));
 }
 
 export function loadTaskMeta(taskDir: string): TaskMeta {
@@ -45,8 +78,12 @@ export async function evaluateTask(
     ? path.join(options.outputDir, 'screenshots', meta.id)
     : undefined;
 
-  // L1 Static Gate: tsc --noEmit + vite build
-  const staticGate = await runStaticGate(options.projectDir);
+  // L1 Static Gate: tsc --noEmit + vite build (or vite build hard gate + tsc -15% penalty in softTsc mode)
+  const staticGate = await runStaticGate(
+    options.projectDir,
+    60_000,
+    Boolean(options.softTsc),
+  );
   if (!staticGate.passed) {
     const result: EvaluationResult = {
       taskId: meta.id,
@@ -55,6 +92,7 @@ export async function evaluateTask(
       candidateDir: options.candidateDir,
       timestamp: new Date().toISOString(),
       durationMs: Date.now() - startTime,
+      generationMeta: options.generationMeta,
       l1Gate: 0,
       l1: {
         ...staticGate,
@@ -119,22 +157,30 @@ export async function evaluateTask(
       });
       allRuntimeErrors.push(...l4Out.runtimeErrors);
 
-      const hasRuntimeErrors = allRuntimeErrors.length > 0;
+      const dedupedRuntimeErrors = deduplicateRuntimeErrors(allRuntimeErrors);
+      const hasRuntimeErrors = dedupedRuntimeErrors.length > 0;
       const runtimePenaltyMultiplier = hasRuntimeErrors
         ? meta.strictRuntimeErrors
           ? 0
           : 0.7
         : 1;
 
+      const w2 = Number.isFinite(weights.l2) && weights.l2 > 0 ? weights.l2 : 0;
+      const w3 = Number.isFinite(weights.l3) && weights.l3 > 0 ? weights.l3 : 0;
+      const w4 = Number.isFinite(weights.l4) && weights.l4 > 0 ? weights.l4 : 0;
+      const wSum = w2 + w3 + w4 || 1;
+
       const rawScore = Number(
         (
-          l2Out.l2.score * weights.l2 +
-          l3Out.l3.score * weights.l3 +
-          l4Out.l4.score * weights.l4
+          (clampScore(l2Out.l2.score) * w2 +
+            clampScore(l3Out.l3.score) * w3 +
+            clampScore(l4Out.l4.score) * w4) /
+          wSum
         ).toFixed(2),
       );
+      const tscMultiplier = !staticGate.tscPassed && options.softTsc ? 0.85 : 1;
       const finalScore = Number(
-        (rawScore * runtimePenaltyMultiplier).toFixed(2),
+        (rawScore * runtimePenaltyMultiplier * tscMultiplier).toFixed(2),
       );
 
       const result: EvaluationResult = {
@@ -144,10 +190,11 @@ export async function evaluateTask(
         candidateDir: options.candidateDir,
         timestamp: new Date().toISOString(),
         durationMs: Date.now() - startTime,
+        generationMeta: options.generationMeta,
         l1Gate: 1,
         l1: {
           ...staticGate,
-          runtimeErrors: allRuntimeErrors,
+          runtimeErrors: dedupedRuntimeErrors,
           runtimePenaltyMultiplier,
         },
         l2: l2Out.l2,

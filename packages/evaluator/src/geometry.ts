@@ -20,6 +20,31 @@ interface RawGeometryAuditResult {
   violations: GeometryViolation[];
 }
 
+const GEOMETRY_PENALTIES: Record<
+  GeometryViolation['type'],
+  { per: number; cap: number }
+> = {
+  'horizontal-overflow': { per: 40, cap: 40 },
+  'offscreen-element': { per: 20, cap: 40 },
+  'occluded-element': { per: 25, cap: 50 },
+  'text-overlap': { per: 20, cap: 40 },
+  'clipped-text': { per: 15, cap: 30 },
+  'small-touch-target': { per: 10, cap: 25 },
+};
+
+export function scoreGeometryViolations(
+  violations: GeometryViolation[],
+): number {
+  const deducted: Partial<Record<GeometryViolation['type'], number>> = {};
+  for (const v of violations) {
+    const rule = GEOMETRY_PENALTIES[v.type];
+    if (!rule) continue;
+    deducted[v.type] = Math.min(rule.cap, (deducted[v.type] ?? 0) + rule.per);
+  }
+  const totalPenalty = Object.values(deducted).reduce((a, b) => a + b, 0);
+  return Math.max(0, 100 - totalPenalty);
+}
+
 // Written as a plain JS string so bundlers/tsx (keepNames: __name) never inject Node helpers into browser context
 const GEOMETRY_AUDIT_SCRIPT = `(async () => {
   const violations = [];
@@ -51,7 +76,6 @@ const GEOMETRY_AUDIT_SCRIPT = `(async () => {
     return true;
   };
 
-  // 1. Horizontal overflow check
   if (scrollWidth > innerWidth + 1) {
     violations.push({
       type: 'horizontal-overflow',
@@ -65,11 +89,11 @@ const GEOMETRY_AUDIT_SCRIPT = `(async () => {
     });
   }
 
-  // 2. Interactive element bounds & occlusion check (at top and after scrolling to bottom)
   const interactiveSelector =
     'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"]';
   const checkedOffscreen = new Set();
   const checkedOccluded = new Set();
+  const checkedSmallTarget = new Set();
 
   const checkInteractiveAtCurrentScroll = () => {
     const els = Array.from(document.querySelectorAll(interactiveSelector));
@@ -94,6 +118,28 @@ const GEOMETRY_AUDIT_SCRIPT = `(async () => {
             ', viewportWidth=' +
             innerWidth +
             ')',
+          selector: describeEl(el),
+          rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+        });
+      }
+
+      if (
+        innerWidth <= 480 &&
+        !checkedSmallTarget.has(el) &&
+        !(el.tagName === 'INPUT' && (el.type === 'checkbox' || el.type === 'radio')) &&
+        (rect.width < 24 || rect.height < 24)
+      ) {
+        checkedSmallTarget.add(el);
+        violations.push({
+          type: 'small-touch-target',
+          message:
+            'Mobile touch target ' +
+            describeEl(el) +
+            ' is smaller than 24x24px (' +
+            Math.round(rect.width) +
+            'x' +
+            Math.round(rect.height) +
+            'px)',
           selector: describeEl(el),
           rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
         });
@@ -151,13 +197,14 @@ const GEOMETRY_AUDIT_SCRIPT = `(async () => {
   window.scrollTo(0, 0);
   await new Promise((r) => requestAnimationFrame(() => r(null)));
 
-  // 3. Sibling visible text overlap check
+  // Single-pass DOM walk for sibling text overlap & silently clipped text
   const textElements = [];
   const walker = document.createTreeWalker(
     document.body,
     NodeFilter.SHOW_ELEMENT,
   );
   let node = walker.nextNode();
+  let clippedCount = 0;
   while (node) {
     const el = node;
     if (
@@ -168,6 +215,31 @@ const GEOMETRY_AUDIT_SCRIPT = `(async () => {
       const rect = el.getBoundingClientRect();
       if (rect.width >= 4 && rect.height >= 4) {
         textElements.push({ el, rect });
+      }
+      if (clippedCount < 10) {
+        const style = window.getComputedStyle(el);
+        const ovX = style.overflowX || style.overflow;
+        if (
+          (ovX === 'hidden' || ovX === 'clip') &&
+          style.textOverflow !== 'ellipsis' &&
+          el.clientWidth > 4 &&
+          el.scrollWidth > el.clientWidth + 2
+        ) {
+          clippedCount++;
+          violations.push({
+            type: 'clipped-text',
+            message:
+              'Text clipped without ellipsis in ' +
+              describeEl(el) +
+              ' (scrollWidth=' +
+              el.scrollWidth +
+              'px > clientWidth=' +
+              el.clientWidth +
+              'px)',
+            selector: describeEl(el),
+            rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          });
+        }
       }
     }
     node = walker.nextNode();
@@ -198,9 +270,8 @@ const GEOMETRY_AUDIT_SCRIPT = `(async () => {
           Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top),
         );
         if (ix > 6 && iy > 6) {
-          const interArea = ix * iy;
           const minArea = Math.min(a.width * a.height, b.width * b.height);
-          if (minArea > 0 && interArea / minArea > 0.25) {
+          if (minArea > 0 && (ix * iy) / minArea > 0.25) {
             overlapCount++;
             violations.push({
               type: 'text-overlap',
@@ -263,23 +334,7 @@ export async function runGeometryAudit(options: {
       GEOMETRY_AUDIT_SCRIPT,
     )) as RawGeometryAuditResult;
 
-    let score = 100;
-    let offscreenPenalty = 0;
-    let occludedPenalty = 0;
-    let overlapPenalty = 0;
-
-    for (const v of audit.violations) {
-      if (v.type === 'horizontal-overflow') {
-        score -= 40;
-      } else if (v.type === 'offscreen-element') {
-        offscreenPenalty = Math.min(40, offscreenPenalty + 20);
-      } else if (v.type === 'occluded-element') {
-        occludedPenalty = Math.min(50, occludedPenalty + 25);
-      } else if (v.type === 'text-overlap') {
-        overlapPenalty = Math.min(40, overlapPenalty + 20);
-      }
-    }
-    score = Math.max(0, score - offscreenPenalty - occludedPenalty - overlapPenalty);
+    const score = scoreGeometryViolations(audit.violations);
 
     let screenshotPath: string | undefined;
     let screenshotBase64: string | undefined;

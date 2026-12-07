@@ -69,12 +69,14 @@ export interface StaticGateResult {
 export async function runStaticGate(
   projectDir: string,
   timeoutMs = 60_000,
+  softTsc = false,
 ): Promise<StaticGateResult> {
   const tscBin = path.join(projectDir, 'node_modules', '.bin', 'tsc');
   const viteBin = path.join(projectDir, 'node_modules', '.bin', 'vite');
 
   const tscRes = await runBin(tscBin, ['--noEmit'], projectDir, timeoutMs);
-  if (tscRes.exitCode !== 0) {
+  const tscPassed = tscRes.exitCode === 0;
+  if (!tscPassed && !softTsc) {
     return {
       passed: false,
       tscPassed: false,
@@ -85,10 +87,11 @@ export async function runStaticGate(
   }
 
   const buildRes = await runBin(viteBin, ['build'], projectDir, timeoutMs);
+  const buildPassed = buildRes.exitCode === 0;
   return {
-    passed: buildRes.exitCode === 0,
-    tscPassed: true,
-    buildPassed: buildRes.exitCode === 0,
+    passed: softTsc ? buildPassed : tscPassed && buildPassed,
+    tscPassed,
+    buildPassed,
     tscOutput: tscRes.output,
     buildOutput: buildRes.output,
   };

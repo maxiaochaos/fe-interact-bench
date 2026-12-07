@@ -63,7 +63,9 @@ export interface GeometryViolation {
     | 'horizontal-overflow'
     | 'occluded-element'
     | 'offscreen-element'
-    | 'text-overlap';
+    | 'text-overlap'
+    | 'clipped-text'
+    | 'small-touch-target';
   message: string;
   selector?: string;
   rect?: RectBox;
@@ -104,6 +106,13 @@ export interface L4Result {
   violations: A11yViolationSummary[];
 }
 
+export interface GenerationMeta {
+  latencyMs: number;
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+}
+
 export interface EvaluationResult {
   taskId: string;
   taskTitle: string;
@@ -111,6 +120,7 @@ export interface EvaluationResult {
   candidateDir: string;
   timestamp: string;
   durationMs: number;
+  generationMeta?: GenerationMeta;
   l1Gate: 0 | 1;
   l1: L1Result;
   l2: L2Result;

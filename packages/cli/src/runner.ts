@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import {
   evaluateTask,
   type EvaluationResult,
+  type GenerationMeta,
 } from '@fe-interact-bench/evaluator';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -145,6 +146,8 @@ export async function evaluateCandidate(options: {
   model?: string;
   outputDir?: string;
   repoRoot?: string;
+  generationMeta?: GenerationMeta;
+  softTsc?: boolean;
 }): Promise<EvaluationResult> {
   const repoRoot = options.repoRoot ?? getRepoRoot();
   const task = resolveTaskDir(options.taskQuery, repoRoot);
@@ -163,6 +166,8 @@ export async function evaluateCandidate(options: {
       candidateDir: absCandidateDir,
       model: options.model,
       outputDir: options.outputDir,
+      generationMeta: options.generationMeta,
+      softTsc: options.softTsc,
     });
   } finally {
     sandbox.cleanup();

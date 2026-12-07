@@ -6,3 +6,7 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 .DS_Store
+results.tsv
+run.log
+HANDOFF.md
+

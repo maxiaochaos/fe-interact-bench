@@ -31,6 +31,12 @@ interface PlaywrightJsonReport {
   suites?: PlaywrightJsonSuite[];
 }
 
+const ANSI_ESCAPE_RE = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+
+function stripAnsi(text: string): string {
+  return text.replace(ANSI_ESCAPE_RE, '').trim();
+}
+
 function collectCases(
   suites: PlaywrightJsonSuite[] | undefined,
   prefix = '',
@@ -49,19 +55,30 @@ function collectCases(
       for (const spec of suite.specs) {
         const title = nextPrefix ? `${nextPrefix} > ${spec.title}` : spec.title;
         const firstTest = spec.tests?.[0];
-        const lastResult =
-          firstTest?.results?.[firstTest.results.length - 1];
+        const attempts = Array.isArray(firstTest?.results)
+          ? firstTest.results
+          : [];
+        const lastResult = attempts[attempts.length - 1];
         const durationMs = lastResult?.duration ?? 0;
+        const passed =
+          Boolean(spec.ok) || lastResult?.status === 'passed';
         let errorMsg: string | undefined;
-        if (!spec.ok) {
-          const err =
-            lastResult?.error ??
-            lastResult?.errors?.[0];
-          errorMsg = err?.message || err?.stack || 'Assertion failed';
+        if (!passed) {
+          const err = lastResult?.error ?? lastResult?.errors?.[0];
+          const rawErr = err?.message || err?.stack;
+          if (rawErr) {
+            errorMsg = stripAnsi(rawErr);
+          } else if (lastResult?.status === 'timedOut') {
+            errorMsg = `Test timed out after ${durationMs}ms`;
+          } else if (lastResult?.status === 'interrupted') {
+            errorMsg = 'Test execution was interrupted';
+          } else {
+            errorMsg = 'Assertion failed';
+          }
         }
         results.push({
           title,
-          passed: Boolean(spec.ok),
+          passed,
           durationMs,
           error: errorMsg,
         });

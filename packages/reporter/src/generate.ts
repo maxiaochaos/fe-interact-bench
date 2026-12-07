@@ -2,13 +2,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { EvaluationResult, ModelRunSummary } from '@fe-interact-bench/evaluator';
 
+const HTML_ESCAPE_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+  '`': '&#96;',
+};
+
 function escapeHtml(str: string): string {
+  if (typeof str !== 'string') return '';
   return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replace(/\u0000/g, '')
+    .replace(/[&<>"'`]/g, (ch) => HTML_ESCAPE_MAP[ch] ?? ch);
 }
 
 export function loadModelSummaries(resultsDir: string): ModelRunSummary[] {
@@ -100,7 +107,28 @@ function scoreColorClass(score: number): string {
 }
 
 export function generateLeaderboardHtml(summaries: ModelRunSummary[]): string {
-  const sorted = [...summaries].sort((a, b) => b.averageScore - a.averageScore);
+  // Deduplicate repeated runs of the same model keeping latest timestamp
+  const latestByModel = new Map<string, ModelRunSummary>();
+  for (const s of summaries) {
+    const prev = latestByModel.get(s.model);
+    if (!prev || Date.parse(s.timestamp) >= Date.parse(prev.timestamp)) {
+      latestByModel.set(s.model, s);
+    }
+  }
+  const avgL2 = (s: ModelRunSummary) =>
+    s.tasks.length
+      ? s.tasks.reduce((a, t) => a + t.l2.score, 0) / s.tasks.length
+      : 0;
+  const totalErrs = (s: ModelRunSummary) =>
+    s.tasks.reduce((a, t) => a + t.l1.runtimeErrors.length, 0);
+
+  const sorted = Array.from(latestByModel.values()).sort(
+    (a, b) =>
+      b.averageScore - a.averageScore ||
+      avgL2(b) - avgL2(a) ||
+      totalErrs(a) - totalErrs(b) ||
+      a.model.localeCompare(b.model),
+  );
   const taskIds = Array.from(
     new Set(sorted.flatMap((s) => s.tasks.map((t) => t.taskId))),
   ).sort();
