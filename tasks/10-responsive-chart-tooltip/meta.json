@@ -1,0 +1,16 @@
+{
+  "id": "10-responsive-chart-tooltip",
+  "title": "Responsive Bar Chart with Clamped Accessible Tooltip",
+  "description": "Responsive bar chart with 7D/30D period switching, keyboard-focusable bars, Escape dismissal, and viewport-clamped tooltip at 375px.",
+  "timeoutMs": 30000,
+  "strictRuntimeErrors": false,
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900 },
+    { "name": "mobile", "width": 375, "height": 812 }
+  ],
+  "weights": {
+    "l2": 0.55,
+    "l3": 0.25,
+    "l4": 0.2
+  }
+}

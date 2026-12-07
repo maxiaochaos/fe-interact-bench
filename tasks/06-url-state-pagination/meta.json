@@ -1,0 +1,16 @@
+{
+  "id": "06-url-state-pagination",
+  "title": "URL-Synced Filter & History Pagination",
+  "description": "Catalog with URL query synchronization, browser Back/Forward popstate restoration, filter-induced page reset, and out-of-range page clamping.",
+  "timeoutMs": 30000,
+  "strictRuntimeErrors": false,
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900 },
+    { "name": "mobile", "width": 375, "height": 812 }
+  ],
+  "weights": {
+    "l2": 0.55,
+    "l3": 0.25,
+    "l4": 0.2
+  }
+}

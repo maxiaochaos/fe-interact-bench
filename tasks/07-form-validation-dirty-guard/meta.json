@@ -1,0 +1,16 @@
+{
+  "id": "07-form-validation-dirty-guard",
+  "title": "Accessible Form Validation, First-Error Focus & Dirty Guard",
+  "description": "Profile form with aria-invalid/aria-describedby validation, async username availability check, automatic focus on first invalid field, and unsaved-changes leave guard.",
+  "timeoutMs": 30000,
+  "strictRuntimeErrors": false,
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900 },
+    { "name": "mobile", "width": 375, "height": 812 }
+  ],
+  "weights": {
+    "l2": 0.55,
+    "l3": 0.25,
+    "l4": 0.2
+  }
+}

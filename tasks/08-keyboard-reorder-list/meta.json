@@ -1,0 +1,16 @@
+{
+  "id": "08-keyboard-reorder-list",
+  "title": "Accessible Keyboard-Reorderable Priority List",
+  "description": "Reorderable list supporting button and keyboard reordering, live screen-reader announcements, focus preservation, boundary disabling, and Undo history.",
+  "timeoutMs": 30000,
+  "strictRuntimeErrors": false,
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900 },
+    { "name": "mobile", "width": 375, "height": 812 }
+  ],
+  "weights": {
+    "l2": 0.55,
+    "l3": 0.25,
+    "l4": 0.2
+  }
+}

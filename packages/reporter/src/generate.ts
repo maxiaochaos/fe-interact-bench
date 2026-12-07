@@ -422,7 +422,7 @@ export function generateLeaderboardHtml(summaries: ModelRunSummary[]): string {
   <div class="container">
     <header>
       <h1>fe-interact-bench Leaderboard</h1>
-      <p class="muted">Deterministic frontend benchmark — L1 Gate × (L2 Functional 55% + L3 Geometry 25% + L4 WCAG 2.1 AA 20%)</p>
+      <p class="muted">Deterministic frontend benchmark — L1 Gate × L2 × (0.55 + 0.25·L3 + 0.20·L4) × Penalties (anti-empty-page quality formula)</p>
     </header>
 
     <div class="kpi-grid">

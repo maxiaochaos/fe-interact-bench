@@ -2,6 +2,7 @@ node_modules/
 dist/
 .bench-tmp/
 results/
+results-*/
 playwright-report/
 test-results/
 *.tsbuildinfo

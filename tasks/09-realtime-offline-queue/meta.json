@@ -1,0 +1,16 @@
+{
+  "id": "09-realtime-offline-queue",
+  "title": "Offline-Resilient FIFO Message Queue & Sync",
+  "description": "Message composer that queues messages offline, drains them strictly in FIFO sequential order on reconnect, and supports idempotent retry on HTTP 500.",
+  "timeoutMs": 30000,
+  "strictRuntimeErrors": false,
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900 },
+    { "name": "mobile", "width": 375, "height": 812 }
+  ],
+  "weights": {
+    "l2": 0.55,
+    "l3": 0.25,
+    "l4": 0.2
+  }
+}

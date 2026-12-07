@@ -97,9 +97,9 @@ program
   .requiredOption('--task <id>', 'Task ID or numeric prefix (e.g. 01)')
   .requiredOption('--dir <path>', 'Path to local solution directory')
   .option('--model <label>', 'Optional label for this candidate run')
-  .option('--soft-tsc', 'Treat tsc errors as -15% penalty while keeping vite build as hard gate', false)
+  .option('--strict-tsc', 'Make tsc --noEmit a hard 0-score gate instead of a -15% penalty', false)
   .option('--out <dir>', 'Optional results output directory (writes result.json)')
-  .action(async (opts: { task: string; dir: string; model?: string; softTsc?: boolean; out?: string }) => {
+  .action(async (opts: { task: string; dir: string; model?: string; strictTsc?: boolean; out?: string }) => {
     const repoRoot = getRepoRoot();
     const resolvedDir = resolveUserPath(opts.dir);
     const task = resolveTaskDir(opts.task, repoRoot);
@@ -114,7 +114,7 @@ program
       model: label,
       outputDir,
       repoRoot,
-      softTsc: Boolean(opts.softTsc),
+      softTsc: !opts.strictTsc,
     });
 
     printResultSummary(result);
@@ -132,6 +132,7 @@ program
   .option('--tasks <ids>', 'Comma-separated task IDs/prefixes (e.g. 01,02). Defaults to all')
   .option('--concurrency <n>', 'Max parallel task evaluations', '2')
   .option('--repair-turns <n>', 'Max compiler-feedback repair turns if L1 fails', '0')
+  .option('--strict-tsc', 'Make tsc --noEmit a hard 0-score gate instead of a -15% penalty', false)
   .option('--label <name>', 'Optional custom model label in results/leaderboard')
   .option('--out <dir>', 'Directory to save results', './results')
   .action(
@@ -142,6 +143,7 @@ program
       tasks?: string;
       concurrency: string;
       repairTurns: string;
+      strictTsc?: boolean;
       label?: string;
       out: string;
     }) => {
@@ -250,6 +252,7 @@ program
             outputDir: taskOutDir,
             repoRoot,
             generationMeta: { ...gen.meta, latencyMs: totalLatencyMs },
+            softTsc: !opts.strictTsc,
           });
 
           for (let turn = 1; turn <= repairTurns && evalResult.l1Gate === 0; turn++) {
@@ -284,6 +287,7 @@ program
               outputDir: taskOutDir,
               repoRoot,
               generationMeta: { ...repaired.meta, latencyMs: totalLatencyMs },
+              softTsc: !opts.strictTsc,
             });
           }
 

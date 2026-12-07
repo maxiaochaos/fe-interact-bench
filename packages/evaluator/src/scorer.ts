@@ -78,11 +78,13 @@ export async function evaluateTask(
     ? path.join(options.outputDir, 'screenshots', meta.id)
     : undefined;
 
-  // L1 Static Gate: tsc --noEmit + vite build (or vite build hard gate + tsc -15% penalty in softTsc mode)
+  // L1 Static Gate: by default vite build is the hard gate and tsc failure applies a -15% penalty
+  // Pass softTsc: false (--strict-tsc) to make tsc --noEmit a hard 0-score gate
+  const useSoftTsc = options.softTsc ?? true;
   const staticGate = await runStaticGate(
     options.projectDir,
     60_000,
-    Boolean(options.softTsc),
+    useSoftTsc,
   );
   if (!staticGate.passed) {
     const result: EvaluationResult = {
@@ -170,15 +172,16 @@ export async function evaluateTask(
       const w4 = Number.isFinite(weights.l4) && weights.l4 > 0 ? weights.l4 : 0;
       const wSum = w2 + w3 + w4 || 1;
 
-      const rawScore = Number(
-        (
-          (clampScore(l2Out.l2.score) * w2 +
-            clampScore(l3Out.l3.score) * w3 +
-            clampScore(l4Out.l4.score) * w4) /
-          wSum
-        ).toFixed(2),
-      );
-      const tscMultiplier = !staticGate.tscPassed && options.softTsc ? 0.85 : 1;
+      const l2Clamped = clampScore(l2Out.l2.score);
+      const l3Clamped = clampScore(l3Out.l3.score);
+      const l4Clamped = clampScore(l4Out.l4.score);
+
+      // Anti-empty-page multiplicative quality formula:
+      // L2 gates total score so non-functional empty shells cannot farm free L3/L4 points.
+      const qualityMultiplier =
+        (w2 + w3 * (l3Clamped / 100) + w4 * (l4Clamped / 100)) / wSum;
+      const rawScore = Number((l2Clamped * qualityMultiplier).toFixed(2));
+      const tscMultiplier = !staticGate.tscPassed && useSoftTsc ? 0.85 : 1;
       const finalScore = Number(
         (rawScore * runtimePenaltyMultiplier * tscMultiplier).toFixed(2),
       );
