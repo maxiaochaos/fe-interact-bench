@@ -8,7 +8,10 @@ import {
   type EvaluationResult,
   type ModelRunSummary,
 } from '@fe-interact-bench/evaluator';
-import { writeLeaderboardReport } from '@fe-interact-bench/reporter';
+import {
+  generateFailureTheaterSite,
+  writeLeaderboardReport,
+} from '@fe-interact-bench/reporter';
 import {
   generateSolutionWithOpenAI,
   repairSolutionWithOpenAI,
@@ -133,6 +136,7 @@ program
   .option('--concurrency <n>', 'Max parallel task evaluations', '2')
   .option('--repair-turns <n>', 'Max compiler-feedback repair turns if L1 fails', '0')
   .option('--strict-tsc', 'Make tsc --noEmit a hard 0-score gate instead of a -15% penalty', false)
+  .option('--skill <path>', 'Optional SKILL.md / rules file appended to system prompt for A/B evals')
   .option('--label <name>', 'Optional custom model label in results/leaderboard')
   .option('--out <dir>', 'Directory to save results', './results')
   .action(
@@ -144,6 +148,7 @@ program
       concurrency: string;
       repairTurns: string;
       strictTsc?: boolean;
+      skill?: string;
       label?: string;
       out: string;
     }) => {
@@ -162,6 +167,9 @@ program
 
       const concurrency = Math.max(1, Number.parseInt(opts.concurrency, 10) || 2);
       const repairTurns = Math.max(0, Number.parseInt(opts.repairTurns, 10) || 0);
+      const skillContent = opts.skill
+        ? fs.readFileSync(resolveUserPath(opts.skill), 'utf8')
+        : undefined;
       const modelLabel = opts.label || opts.model;
       const outRoot = resolveUserPath(opts.out);
       const modelOutDir = path.join(outRoot, sanitizeName(modelLabel));
@@ -186,6 +194,7 @@ program
               model: opts.model,
               baseUrl: opts.baseUrl,
               apiKey: opts.apiKey,
+              skillContent,
             },
           });
 
@@ -332,6 +341,27 @@ program
     const { modelsCount } = writeLeaderboardReport({ resultsDir, outPath });
     console.log(
       `Generated leaderboard with ${modelsCount} model run(s): ${outPath}`,
+    );
+  });
+
+program
+  .command('theater')
+  .description(
+    'Build the interactive GitHub Pages Failure Theater site with live sandboxed demos and chaos controls',
+  )
+  .option('--in <dir>', 'Results directory containing model JSON outputs', './results')
+  .option('--out <dir>', 'Output static site directory (e.g. ./docs)', './docs')
+  .action((opts: { in: string; out: string }) => {
+    const repoRoot = getRepoRoot();
+    const resultsDir = resolveUserPath(opts.in);
+    const outDir = resolveUserPath(opts.out);
+    const { modelsCount, demosBuilt, outHtml } = generateFailureTheaterSite({
+      repoRoot,
+      resultsDir,
+      outDir,
+    });
+    console.log(
+      `Built Live Failure Theater (${modelsCount} models, ${demosBuilt} interactive demos): ${outHtml}`,
     );
   });
 

@@ -8,6 +8,7 @@ export interface ModelAdapterOptions {
   apiKey?: string;
   temperature?: number;
   maxTokens?: number;
+  skillContent?: string;
 }
 
 export interface GeneratedFilesResult {
@@ -318,6 +319,9 @@ export async function generateSolutionWithOpenAI(options: {
     '```css file=src/index.css',
     '/* complete file contents */',
     '```',
+    ...(adapter.skillContent
+      ? ['', '# Additional Engineering Guardrails (Skill)', adapter.skillContent]
+      : []),
   ].join('\n');
 
   const userPrompt = [

@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm typecheck
+      - name: Validate task structure
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const tasks = fs.readdirSync("tasks").filter((d) => fs.statSync(path.join("tasks", d)).isDirectory());
+            if (tasks.length < 10) throw new Error("Expected at least 10 tasks");
+            for (const t of tasks) {
+              for (const req of ["meta.json", "prompt.md", "eval.spec.ts", "starter", "solution"]) {
+                if (!fs.existsSync(path.join("tasks", t, req))) {
+                  throw new Error(`Missing ${req} in tasks/${t}`);
+                }
+              }
+            }
+            console.log(`Validated ${tasks.length} tasks successfully.`);
+          '
